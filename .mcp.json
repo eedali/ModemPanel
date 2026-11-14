@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "modem": {
+      "type": "stdio",
+      "command": "D:/Work/Code/ModemPanel/.venv/Scripts/python.exe",
+      "args": ["D:/Work/Code/ModemPanel/mcp_server.py"]
+    }
+  }
+}

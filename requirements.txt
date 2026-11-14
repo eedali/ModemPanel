@@ -1,0 +1,4 @@
+aiohttp==3.14.5
+pycryptodome==4.4.0
+keyring==25.7.0
+mcp==2.3.0

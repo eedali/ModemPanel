@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modem Paneli</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f0f1f4; --border: #e2e4e9;
+    --text: #1b1d22; --muted: #646a76; --accent: #2f6fde; --accent-text: #ffffff;
+    --good: #1f8a4c; --warn: #b7791f; --bad: #c8372d; --bad-bg: #fdecea; --good-bg: #e7f5ec; --warn-bg: #fdf4e3;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --radius: 12px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111316; --surface: #1a1d22; --surface-2: #22262c; --border: #2e333b;
+      --text: #e8eaee; --muted: #9aa1ad; --accent: #5b8ff0; --accent-text: #0b0d10;
+      --good: #4cc584; --warn: #e0a84a; --bad: #f0675c; --bad-bg: #3a1f1d; --good-bg: #17301f; --warn-bg: #33291a;
+      --shadow: none;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px 48px; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); }
+  header .wrap { display: flex; align-items: center; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header .model { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  nav.tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 16px; max-width: 1080px; margin: 0 auto; scrollbar-width: none; }
+  nav.tabs a { padding: 8px 12px; font-size: 14px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+  nav.tabs a:hover { color: var(--text); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+  .dot.good { background: var(--good); } .dot.bad { background: var(--bad); }
+
+  .btn { border: 1px solid var(--border); background: var(--surface); padding: 7px 14px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--border)); }
+  .btn.danger.solid { background: var(--bad); color: #fff; border-color: var(--bad); }
+  .btn.small { padding: 4px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  section { margin-top: 24px; scroll-margin-top: 110px; }
+  section > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+  .pad { padding: 16px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile { padding: 14px 16px; }
+  .tile .label { color: var(--muted); font-size: 12.5px; }
+  .tile .value { font-size: 20px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .tile .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .bar i.warn { background: var(--warn); } .bar i.bad { background: var(--bad); }
+
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .card h3 { margin: 0; padding: 12px 16px; font-size: 14.5px; border-bottom: 1px solid var(--border); }
+  .card h3.plain { border: 0; padding: 0 0 4px; font-size: 15px; }
+  .card p.desc { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .preset { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .preset .top { display: flex; align-items: center; gap: 8px; }
+  .preset .ico { font-size: 20px; line-height: 1; }
+  .preset .name { font-weight: 600; flex: 1; }
+  .preset .txt { color: var(--muted); font-size: 13px; flex: 1; }
+  .preset .btn { align-self: flex-start; margin-top: 4px; }
+  .preset.on { border-color: color-mix(in srgb, var(--good) 55%, var(--border)); }
+
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .list li:first-child { border-top: none; }
+  .list .grow { flex: 1; min-width: 160px; }
+  .list .title { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list .meta { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rate { font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; color: var(--muted); min-width: 92px; }
+  .rate b { color: var(--text); font-weight: 600; }
+  .badge { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+  .badge.good { background: var(--good-bg); color: var(--good); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .badge.bad { background: var(--bad-bg); color: var(--bad); }
+  .sig { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; margin-right: 4px; vertical-align: -1px; }
+  .sig i { width: 3px; background: var(--border); border-radius: 1px; }
+  .sig i:nth-child(1) { height: 4px; } .sig i:nth-child(2) { height: 8px; } .sig i:nth-child(3) { height: 12px; }
+  .sig.s1 i:nth-child(-n+1), .sig.s2 i:nth-child(-n+2), .sig.s3 i:nth-child(-n+3) { background: currentColor; }
+  .toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 13.5px; flex-wrap: wrap; }
+  .toolbar label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .empty { padding: 14px 16px; color: var(--muted); font-size: 13.5px; }
+  .errline { color: var(--bad) !important; }
+
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch span { position: absolute; inset: 0; background: var(--border); border-radius: 999px; transition: .15s; cursor: pointer; }
+  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(18px); }
+  .switch input:disabled + span { opacity: .45; cursor: default; }
+  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex: none; }
+  .seg button { border: 0; background: var(--surface); padding: 4px 10px; font-size: 13px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.on { background: var(--accent); color: var(--accent-text); }
+
+  #login { max-width: 380px; margin: 12vh auto 0; }
+  #login h2 { margin: 0 0 4px; font-size: 18px; }
+  #login p { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; }
+  .field { display: block; width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 10px; }
+  .flabel { display: block; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+  .frow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--muted); margin-bottom: 14px; cursor: pointer; }
+  .err { color: var(--bad); font-size: 13.5px; min-height: 20px; margin-bottom: 6px; }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 14px; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+  .modal-bg.show { display: flex; }
+  .modal { max-width: 440px; width: 100%; max-height: calc(100vh - 32px); overflow: auto; }
+  .modal h3 { margin: 0 0 6px; font-size: 16px; }
+  .modal p { margin: 0 0 14px; color: var(--muted); font-size: 14px; white-space: pre-line; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .modal .ferr { color: var(--bad); font-size: 13px; min-height: 18px; }
+
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100% - 32px); display: none; z-index: 30; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  #toast.bad { background: var(--bad); color: #fff; }
+  #busy { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); display: none; align-items: center; justify-content: center; z-index: 25; text-align: center; padding: 16px; }
+  #busy.show { display: flex; }
+  .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: spin 1s linear infinite; margin: 0 auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .mono { font-variant-numeric: tabular-nums; }
+  .twocol { columns: 2; column-gap: 24px; } @media (max-width: 560px) { .twocol { columns: 1; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <span class="dot" id="hdrDot"></span>
+    <div style="min-width:0">
+      <h1>Modem Paneli</h1>
+      <div class="model" id="hdrModel">Modem aranıyor…</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn small hidden" id="btnRefresh" title="Şimdi yenile">Yenile</button>
+    <button class="btn small hidden" id="btnLogout">Çıkış</button>
+  </div>
+  <nav class="tabs hidden" id="tabs">
+    <a href="#s-durum">Durum</a><a href="#s-hazir">Hazır ayarlar</a><a href="#s-cihaz">Cihazlar</a>
+    <a href="#s-ayar">Ayarlar</a><a href="#s-saglik">Modem sağlığı</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <!-- Giriş -->
+  <div id="login" class="card pad hidden">
+    <h2>Modeme giriş</h2>
+    <p id="loginHint">Modemin yönetici şifresini girin (modemin kendi arayüzüne girerken kullandığınız şifre).</p>
+    <form id="loginForm" autocomplete="off">
+      <input class="field" type="password" id="pw" placeholder="Yönetici şifresi" autocomplete="current-password">
+      <label class="check" id="rememberRow"><input type="checkbox" id="remember"> Bu bilgisayarda hatırla (Windows Kimlik Bilgisi Yöneticisi)</label>
+      <div class="err" id="loginErr"></div>
+      <button class="btn primary" style="width:100%" id="btnLogin">Giriş yap</button>
+    </form>
+    <div class="note">Panel sadece bu bilgisayarda çalışır. Şifre hiçbir dosyaya yazılmaz, internete gönderilmez.</div>
+  </div>
+
+  <div id="app" class="hidden">
+    <section id="s-durum">
+      <h2>Durum</h2>
+      <div class="tiles">
+        <div class="card tile"><div class="label">İnternet</div><div class="value" id="tNet">—</div><div class="sub" id="tNetSub"></div></div>
+        <div class="card tile"><div class="label">Anlık indirme</div><div class="value" id="tDown">—</div><div class="sub">tüm ağ</div></div>
+        <div class="card tile"><div class="label">Anlık yükleme</div><div class="value" id="tUp">—</div><div class="sub">tüm ağ</div></div>
+        <div class="card tile"><div class="label">Gecikme</div><div class="value" id="tLat">—</div><div class="sub" id="tLatSub"></div></div>
+        <div class="card tile"><div class="label">Bağlı cihaz</div><div class="value" id="tDev">—</div><div class="sub" id="tDevSub"></div></div>
+        <div class="card tile"><div class="label">Modem yükü</div><div class="value" id="tLoad">—</div><div class="sub" id="tLoadSub"></div></div>
+        <div class="card tile"><div class="label">Modem açık</div><div class="value" id="tUptime">—</div><div class="sub" id="tFw"></div></div>
+      </div>
+    </section>
+
+    <section id="s-hazir">
+      <h2>Hazır ayarlar</h2>
+      <div class="presets" id="presets"><div class="card empty">Okunuyor…</div></div>
+    </section>
+
+    <section>
+      <h2>Rahatlat</h2>
+      <div class="grid2">
+        <div class="card pad">
+          <h3 class="plain">Yeniden başlat</h3>
+          <p class="desc">Modemin belleğini ve bağlantı tablolarını temizler. Yavaşlama, takılma veya garip davranışlarda ilk çare budur. İnternet 1–2 dakika kesilir.</p>
+          <button class="btn danger" id="btnReboot">Modemi yeniden başlat</button>
+        </div>
+        <div class="card">
+          <div class="pad" style="padding-bottom:4px">
+            <h3 class="plain">En çok kullananlar</h3>
+            <p class="desc" style="margin-bottom:6px">Hattı sömüren cihaza hız sınırı koyabilir ya da onu Wi-Fi'dan atabilirsiniz.</p>
+          </div>
+          <ul class="list" id="topList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="s-cihaz">
+      <h2>Cihazlar</h2>
+      <div class="card">
+        <div class="toolbar">
+          <label><input type="checkbox" id="showAll"> Bağlı olmayanları da göster</label>
+          <span style="flex:1"></span>
+          <span id="devCount"></span>
+        </div>
+        <ul class="list" id="devList"></ul>
+      </div>
+      <div class="card" style="margin-top:10px">
+        <div class="toolbar"><b style="color:var(--text)">Engellenenler</b><span id="filterState"></span></div>
+        <ul class="list" id="blockList"></ul>
+      </div>
+    </section>
+
+    <section id="s-ayar">
+      <h2>Ayarlar</h2>
+      <div class="grid2" id="settings"><div class="card empty">Ayarlar okunuyor…</div></div>
+    </section>
+
+    <section id="s-saglik">
+      <h2>Modem sağlığı</h2>
+      <div class="grid2" id="health"><div class="card empty">Okunuyor…</div></div>
+    </section>
+  </div>
+</main>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal card pad" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h3 id="mTitle"></h3>
+    <p id="mText"></p>
+    <form id="mForm" autocomplete="off"></form>
+    <div class="ferr" id="mErr"></div>
+    <div class="actions">
+      <button class="btn" id="mCancel" type="button">Vazgeç</button>
+      <button class="btn primary" id="mOk" type="button">Onayla</button>
+    </div>
+  </div>
+</div>
+<div id="busy"><div><div class="spinner"></div><b id="busyTitle">Uygulanıyor…</b><div class="muted" id="busyText" style="margin-top:6px;font-size:13.5px"></div></div></div>
+<div id="toast"></div>
+
+<script>
+const TOKEN = "__PANEL_TOKEN__";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let pollTimer = null, lastDevices = null, lastFilter = null, busy = false;
+
+async function api(path, body) {
+  const opts = { method: body === undefined ? "GET" : "POST", headers: { "X-Panel-Token": TOKEN } };
+  if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  let res, data;
+  try { res = await fetch(path, opts); } catch { throw new Error("Panel sunucusuna ulaşılamıyor. baslat.bat açık mı?"); }
+  try { data = await res.json(); } catch { data = { ok: false, error: "Sunucudan geçersiz cevap geldi." }; }
+  if (!data.ok) {
+    const e = new Error(data.error || "Bilinmeyen hata"); e.status = res.status;
+    if (res.status === 401) showLogin(data.error);
+    throw e;
+  }
+  return data;
+}
+
+// ---------- biçimlendirme ----------
+// Hızlar Mbit/s gösterilir (Xbox, hız testleri ve internet paketleri de bu birimi kullanır).
+// Modem KB/s (1000 bayt) verir: Mbit/s = KB/s × 8 / 1000.
+function fmtRate(kb) {
+  const mbit = (Number(kb) || 0) * 8 / 1000;
+  if (mbit >= 10) return Math.round(mbit) + " Mbit/s";
+  if (mbit >= 1) return mbit.toFixed(1).replace(".", ",") + " Mbit/s";
+  return Math.round(mbit * 1000) + " kbit/s";
+}
+function fmtMbit(kb) { return Math.round((Number(kb) || 0) * 8 / 1000) + " Mbit/s"; }
+function fmtDur(sec) {
+  sec = Number(sec) || 0;
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+  return d ? `${d} g ${h} sa` : h ? `${h} sa ${m} dk` : `${m} dk`;
+}
+function sigClass(v) {
+  if (v == null || v === 0) return "";
+  if (v < 0) return v >= -60 ? "s3" : v >= -72 ? "s2" : "s1";   // dBm
+  return v >= 50 ? "s3" : v >= 30 ? "s2" : "s1";                  // modemin 0–100 ölçeği
+}
+function ifaceLabel(i) { return i === "LAN" ? "Kablolu" : i ? "Wi-Fi " + i.replace("GHz", " GHz") : "—"; }
+const isWifi = (d) => d.interface === "2.4GHz" || d.interface === "5GHz";
+function pctClass(p) { return p >= 85 ? "bad" : p >= 65 ? "warn" : ""; }
+
+// ---------- toast / modal / meşgul ----------
+let toastTimer;
+function toast(msg, bad = false) {
+  const t = $("toast"); t.textContent = msg; t.className = bad ? "bad" : ""; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = "none"), bad ? 7000 : 4000);
+}
+// fields: [{name,label,type,value,placeholder,options:[{value,label}],min,max,step}]
+function dialog({ title, text = "", okLabel = "Onayla", danger = false, fields = [], validate }) {
+  return new Promise((resolve) => {
+    $("mTitle").textContent = title; $("mText").textContent = text; $("mErr").textContent = "";
+    $("mForm").innerHTML = fields.map((f) => {
+      const id = "f_" + f.name;
+      const input = f.type === "select"
+        ? `<select class="field" id="${id}">${f.options.map((o) => `<option value="${esc(o.value)}" ${o.value == f.value ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`
+        : f.type === "days"
+        ? `<div class="seg" id="${id}" style="margin-bottom:10px">${[1,2,3,4,5,6,7].map((d) => `<button type="button" data-day="${d}" class="${(f.value||[]).includes(d) ? "on" : ""}">${["","Pzt","Sal","Çar","Per","Cum","Cmt","Paz"][d]}</button>`).join("")}</div>`
+        : `<input class="field" id="${id}" type="${f.type || "text"}" value="${esc(f.value ?? "")}" placeholder="${esc(f.placeholder || "")}" ${f.min != null ? `min="${f.min}"` : ""} ${f.max != null ? `max="${f.max}"` : ""} ${f.step != null ? `step="${f.step}"` : ""}>`;
+      return `<label class="flabel" for="${id}">${esc(f.label)}</label>${input}`;
+    }).join("");
+    $("mForm").querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => b.classList.toggle("on")));
+    const ok = $("mOk"); ok.textContent = okLabel; ok.className = "btn " + (danger ? "danger solid" : "primary");
+    $("modalBg").classList.add("show");
+    (fields.length ? $("mForm").querySelector("input,select") : ok)?.focus();
+    const collect = () => {
+      const v = {};
+      for (const f of fields) {
+        const el = $("f_" + f.name);
+        v[f.name] = f.type === "days" ? [...el.querySelectorAll(".on")].map((b) => +b.dataset.day) : el.value.trim();
+      }
+      return v;
+    };
+    const done = (v) => { $("modalBg").classList.remove("show"); ok.onclick = $("mCancel").onclick = $("mForm").onsubmit = null; document.onkeydown = null; resolve(v); };
+    const submit = () => {
+      const v = fields.length ? collect() : true;
+      const err = validate && validate(v);
+      if (err) { $("mErr").textContent = err; return; }
+      done(v);
+    };
+    ok.onclick = submit; $("mForm").onsubmit = (e) => { e.preventDefault(); submit(); };
+    $("mCancel").onclick = () => done(null);
+    document.onkeydown = (e) => { if (e.key === "Escape") done(null); };
+  });
+}
+const confirmBox = (title, text, okLabel = "Onayla", danger = false) => dialog({ title, text, okLabel, danger });
+function showBusy(title, text) { $("busyTitle").textContent = title; $("busyText").textContent = text || ""; $("busy").classList.add("show"); }
+function hideBusy() { $("busy").classList.remove("show"); }
+async function action(fn, okMsg, busyInfo) {
+  if (busy) return false;
+  busy = true;
+  if (busyInfo) showBusy(...busyInfo);
+  try { const r = await fn(); toast((r && (r.mesaj || r.note)) || okMsg); return true; }
+  catch (e) { toast(e.message, true); return false; }
+  finally { busy = false; hideBusy(); setTimeout(loadHealth, 300); }  // değişiklik günlüğü güncellensin
+}
+const DNS_BUSY = ["DNS değiştiriliyor…", "Modem internet bağlantısını yeniden kuruyor; 15–80 saniye sürebilir. İnternet gelmezse eski ayar otomatik geri yüklenir."];
+
+// ---------- giriş ----------
+function showLogin(msg) {
+  stopPolling();
+  $("app").classList.add("hidden"); $("tabs").classList.add("hidden"); $("login").classList.remove("hidden");
+  $("btnLogout").classList.add("hidden"); $("btnRefresh").classList.add("hidden");
+  $("loginErr").textContent = msg || "";
+  $("pw").focus();
+}
+function showApp() {
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("tabs").classList.remove("hidden");
+  $("btnLogout").classList.remove("hidden"); $("btnRefresh").classList.remove("hidden");
+  refreshAll(); loadSettings(); loadPresets(); loadHealth(); startPolling();
+}
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const pw = $("pw").value;
+  if (!pw) { $("loginErr").textContent = "Şifre girin."; return; }
+  $("btnLogin").disabled = true; $("loginErr").textContent = "Bağlanılıyor…";
+  try {
+    const r = await api("/api/login", { password: pw, remember: $("remember").checked });
+    $("pw").value = "";
+    if ($("remember").checked && !r.saved) toast("Şifre kaydedilemedi; bir dahaki sefere tekrar girmeniz gerekecek.", true);
+    showApp();
+  } catch (err) { $("loginErr").textContent = err.message; }
+  finally { $("btnLogin").disabled = false; }
+};
+$("btnLogout").onclick = async () => {
+  const s = await api("/api/session").catch(() => ({}));
+  let forget = false;
+  if (s.saved) forget = !!(await confirmBox("Çıkış", "Kayıtlı şifre de bu bilgisayardan silinsin mi?\n(Silerseniz MCP ve gece yeniden başlatma da çalışmaz.)", "Evet, sil", true));
+  await api("/api/logout", { forget }).catch(() => {});
+  showLogin("Çıkış yapıldı.");
+};
+$("btnRefresh").onclick = () => { refreshAll(); loadSettings(); loadPresets(); loadHealth(); };
+
+// ---------- durum ----------
+async function loadPublic() {
+  try {
+    const { info } = await api("/api/public");
+    if (info.reachable) $("hdrModel").textContent = `${info.name || "Modem"} · ${info.model || ""} · ${info.host}`;
+    else { $("hdrModel").textContent = `Modeme ulaşılamıyor (${info.host})`; $("hdrDot").className = "dot bad"; }
+    return info;
+  } catch (e) { $("hdrModel").textContent = e.message; return null; }
+}
+async function refreshStatus() {
+  const s = await api("/api/status");
+  const w = s.wan, r = s.router;
+  $("hdrDot").className = "dot " + (w.connected ? "good" : "bad");
+  $("tNet").textContent = w.connected ? "Bağlı" : "Bağlı değil";
+  $("tNet").style.color = w.connected ? "var(--good)" : "var(--bad)";
+  $("tNetSub").textContent = w.connected ? `${w.address || ""} · ${fmtDur(w.uptime)}` : "";
+  $("tDown").textContent = fmtRate(w.down); $("tUp").textContent = fmtRate(w.up);
+  const lm = s.latency.modem, ln = s.latency.internet;
+  $("tLat").textContent = ln != null ? `${Math.round(ln)} ms` : "—";
+  $("tLatSub").textContent = `internet${ln == null ? " ulaşılamıyor" : ""} · modem ${lm != null ? Math.round(lm) + " ms" : "—"}`;
+  $("tLoad").textContent = s.load.cpu != null ? `%${s.load.cpu}` : "—";
+  $("tLoadSub").textContent = s.load.mem != null ? `işlemci · bellek %${s.load.mem}` : "";
+  $("tUptime").textContent = fmtDur(r.uptime);
+  $("tUptime").style.color = r.uptime < 900 ? "var(--warn)" : "";
+  $("tFw").textContent = r.software && r.software !== "-" ? "yazılım " + r.software : "";
+  if (r.name) $("hdrModel").textContent = `${r.name} · ${r.model || ""}`;
+}
+async function refreshDevices() { const d = await api("/api/devices"); lastDevices = d.devices; lastFilter = d.filter; renderDevices(); }
+async function refreshAll() { try { await Promise.all([refreshStatus(), refreshDevices()]); } catch (e) { if (e.status !== 401) toast(e.message, true); } }
+function startPolling() { stopPolling(); pollTimer = setInterval(() => { if (!document.hidden && !busy) refreshAll(); }, 5000); }
+function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+
+// ---------- hazır ayarlar ----------
+async function loadPresets() {
+  let r;
+  try { r = await api("/api/presets"); } catch (e) { if (e.status !== 401) $("presets").innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+  $("presets").innerHTML = r.presets.map((p) => {
+    const on = r.states[p.id];
+    return `<div class="card preset ${on ? "on" : ""}">
+      <div class="top"><span class="ico">${esc(p.ikon)}</span><span class="name">${esc(p.ad)}</span>${on ? `<span class="badge good">etkin</span>` : ""}</div>
+      <div class="txt">${esc(p.aciklama)}</div>
+      <button class="btn small ${on ? "" : "primary"}" data-preset="${esc(p.id)}" data-name="${esc(p.ad)}" data-warn="${esc(p.uyari || "")}">${on && !p.params.length ? "Tekrar uygula" : "Uygula"}</button>
+    </div>`;
+  }).join("");
+}
+
+async function presetParams(id) {
+  if (id === "indirme_korumasi") {
+    const active = (lastDevices || []).filter((d) => d.active && !d.is_router);
+    if (!active.length) { toast("Bağlı cihaz yok.", true); return null; }
+    const top = active.slice().sort((a, b) => b.down - a.down)[0];
+    const v = await dialog({
+      title: "İndirme koruması", okLabel: "Sınırla",
+      text: "Seçtiğiniz cihazın indirme hızı sınırlanır. Modem çöküyorsa önce 100 Mbit/s deneyin; sorun çıkmazsa artırırsınız.",
+      fields: [
+        { name: "mac", label: "Cihaz", type: "select", value: top.mac, options: active.map((d) => ({ value: d.mac, label: `${d.name} · ${ifaceLabel(d.interface)} · şu an ${fmtMbit(d.down)}` })) },
+        { name: "mbit", label: "İndirme sınırı (Mbit/s)", type: "number", value: 100, min: 1, max: 1000, step: 1 },
+      ],
+      validate: (v) => (+v.mbit >= 0.1 && +v.mbit <= 1000 ? null : "0,1 ile 1000 arasında bir değer girin."),
+    });
+    return v && { mac: v.mac, mbit: +v.mbit };
+  }
+  if (id === "gece_modu") {
+    const v = await dialog({
+      title: "Gece modu", okLabel: "Kaydet",
+      text: "Wi-Fi seçtiğiniz günlerde bu saatler arasında kapalı kalır. Kablolu cihazlar etkilenmez.",
+      fields: [
+        { name: "baslangic", label: "Kapanma saati", type: "time", value: "00:00" },
+        { name: "bitis", label: "Açılma saati", type: "time", value: "07:00" },
+        { name: "gunler", label: "Günler", type: "days", value: [1,2,3,4,5,6,7] },
+      ],
+      validate: (v) => (!v.baslangic || !v.bitis ? "Saatleri girin." : v.baslangic === v.bitis ? "Saatler aynı olamaz." : !v.gunler.length ? "En az bir gün seçin." : null),
+    });
+    return v;
+  }
+  return {};
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-preset]");
+  if (!b) return;
+  const id = b.dataset.preset;
+  const params = await presetParams(id);
+  if (params === null) return;
+  if (!["indirme_korumasi", "gece_modu"].includes(id)) {
+    if (!(await confirmBox(b.dataset.name, `Uygulansın mı?${b.dataset.warn ? "\n\n" + b.dataset.warn : ""}`, "Uygula"))) return;
+  }
+  const isDns = ["reklam_engelle", "aile_korumasi", "zararli_koruma", "dns_onceki"].includes(id);
+  if (await action(() => api("/api/preset", { id, params }), `${b.dataset.name} uygulandı.`, isDns ? DNS_BUSY : ["Uygulanıyor…", ""])) {
+    loadPresets(); loadSettings(); refreshDevices().catch(() => {});
+  }
+});
+
+// ---------- cihazlar ----------
+function deviceRow(d, { compact = false } = {}) {
+  const sig = isWifi(d) && d.rssi ? `<span class="sig ${sigClass(d.rssi)}" title="sinyal ${d.rssi}"><i></i><i></i><i></i></span>` : "";
+  const lim = d.limit && d.limit.enabled ? `<span class="badge warn" title="hız sınırı">≤ ${d.limit.down_mbit || "∞"} Mbit/s</span>` : "";
+  const badges = lim + (d.guest ? `<span class="badge warn">misafir</span>` : "") + (d.is_router ? `<span class="badge">router</span>` : "") + (!d.active ? `<span class="badge">bağlı değil</span>` : "");
+  // Üretici MAC'ten (IEEE tablosu); rastgele MAC'te üretici bilinemez. Tür kaba bir tahmindir.
+  const who = [d.type, d.random_mac ? "gizli (rastgele) MAC" : d.vendor].filter(Boolean).join(" · ");
+  const whoHtml = who ? ` · <span title="${d.random_mac ? "Cihaz, gizlilik için rastgele MAC adresi kullanıyor; üreticisi bu yüzden görünmüyor." : "Üretici MAC adresinden, tür cihazın adı ve üreticisinden tahmin edildi."}">${esc(who)}</span>` : "";
+  const meta = compact ? `${esc(ifaceLabel(d.interface))}${whoHtml}` : `${sig}${esc(ifaceLabel(d.interface))}${whoHtml} · ${esc(d.ip || "IP yok")} · ${esc(d.mac)}`;
+  const acts = [];
+  if (!d.is_router) acts.push(`<button class="btn small" data-limit="${esc(d.mac)}">Hız</button>`);
+  if (!compact) acts.push(`<button class="btn small" data-rename="${esc(d.mac)}">Ad</button>`);
+  if (isWifi(d) && d.active && !d.is_router) acts.push(`<button class="btn small danger" data-block="${esc(d.mac)}">${compact ? "At" : "Engelle"}</button>`);
+  return `<li>
+    <div class="grow"><div class="title">${esc(d.name)}${badges}</div><div class="meta">${meta}</div></div>
+    <div class="rate">↓ <b>${fmtRate(d.down)}</b><br>↑ ${fmtRate(d.up)}</div>
+    <div class="acts">${acts.join("")}</div>
+  </li>`;
+}
+function renderDevices() {
+  const all = lastDevices || [];
+  const active = all.filter((d) => d.active);
+  const shown = $("showAll").checked ? all : active;
+  $("devList").innerHTML = shown.length ? shown.map((d) => deviceRow(d)).join("") : `<li class="empty">Cihaz yok.</li>`;
+  $("devCount").textContent = `${active.length} bağlı / ${all.length} bilinen`;
+  $("tDev").textContent = active.length;
+  const wifi = active.filter(isWifi).length, guest = active.filter((d) => d.guest).length;
+  $("tDevSub").textContent = `${wifi} Wi-Fi · ${active.length - wifi} kablolu${guest ? ` · ${guest} misafir` : ""}`;
+  const top = active.filter((d) => d.down + d.up > 0 && !d.is_router).slice(0, 3);
+  $("topList").innerHTML = top.length ? top.map((d) => deviceRow(d, { compact: true })).join("") : `<li class="empty">Şu an kayda değer trafik yok.</li>`;
+  const f = lastFilter;
+  if (!f) { $("filterState").textContent = "bu modemde desteklenmiyor"; $("blockList").innerHTML = ""; return; }
+  $("filterState").textContent = f.enabled ? `erişim kontrolü açık · ${f.mode === "whitelist" ? "beyaz" : "kara"} liste` : "erişim kontrolü kapalı";
+  $("blockList").innerHTML = f.blacklist.length
+    ? f.blacklist.map((b) => `<li><div class="grow"><div class="title">${esc(b.name || b.mac)}</div><div class="meta">${esc(b.mac)}${f.enabled ? "" : " · kontrol kapalı olduğu için şu an etkisiz"}</div></div><button class="btn small" data-unblock="${esc(b.mac)}" data-name="${esc(b.name || b.mac)}">İzin ver</button></li>`).join("")
+    : `<li class="empty">Engellenen cihaz yok.</li>`;
+}
+$("showAll").onchange = renderDevices;
+const devByMac = (mac) => (lastDevices || []).find((x) => x.mac === mac);
+
+document.addEventListener("click", async (e) => {
+  let el;
+  if ((el = e.target.closest("[data-block]"))) {
+    const d = devByMac(el.dataset.block); const name = d ? d.name : el.dataset.block;
+    if (!(await confirmBox("Cihazı engelle", `"${name}" Wi-Fi'dan atılacak ve tekrar bağlanamayacak.\nGeri almak için "Engellenenler" listesinden "İzin ver"e basın.`, "Engelle", true))) return;
+    if (await action(() => api("/api/devices/block", { mac: el.dataset.block, name: d ? d.name : null }), `"${name}" engellendi.`)) refreshDevices().catch(() => {});
+  } else if ((el = e.target.closest("[data-unblock]"))) {
+    if (!(await confirmBox("İzin ver", `"${el.dataset.name}" tekrar Wi-Fi'a bağlanabilecek.`, "İzin ver"))) return;
+    if (await action(() => api("/api/devices/unblock", { mac: el.dataset.unblock }), "İzin verildi.")) refreshDevices().catch(() => {});
+  } else if ((el = e.target.closest("[data-limit]"))) {
+    const d = devByMac(el.dataset.limit); if (!d) return;
+    const v = await dialog({
+      title: `Hız sınırı · ${d.name}`, okLabel: "Kaydet",
+      text: `Şu an ↓ ${fmtMbit(d.down)}, ↑ ${fmtMbit(d.up)}. Sınırı kaldırmak için iki alanı da 0 yapın.`,
+      fields: [
+        { name: "down", label: "İndirme sınırı (Mbit/s, 0 = sınırsız)", type: "number", value: d.limit.enabled ? d.limit.down_mbit : 0, min: 0, max: 1000, step: "0.1" },
+        { name: "up", label: "Yükleme sınırı (Mbit/s, 0 = sınırsız)", type: "number", value: d.limit.enabled ? d.limit.up_mbit : 0, min: 0, max: 1000, step: "0.1" },
+      ],
+      validate: (v) => [v.down, v.up].every((x) => x === "" || +x === 0 || (+x >= 0.1 && +x <= 1000)) ? null : "Her değer 0 ya da 0,1–1000 arasında olmalı.",
+    });
+    if (!v) return;
+    if (await action(() => api("/api/devices/speed-limit", { mac: d.mac, down: +v.down || 0, up: +v.up || 0 }), "Kaydedildi.")) { refreshDevices().catch(() => {}); loadPresets(); }
+  } else if ((el = e.target.closest("[data-rename]"))) {
+    const d = devByMac(el.dataset.rename); if (!d) return;
+    const v = await dialog({ title: "Cihaza ad ver", okLabel: "Kaydet", fields: [{ name: "name", label: "Yeni ad", value: d.name === d.mac ? "" : d.name, placeholder: "ör. Xbox" }],
+      validate: (v) => (v.name.length >= 1 && v.name.length <= 32 ? null : "1–32 karakter girin.") });
+    if (!v) return;
+    if (await action(() => api("/api/devices/rename", { mac: d.mac, name: v.name }), "Ad değiştirildi.")) refreshDevices().catch(() => {});
+  }
+});
+
+// ---------- yeniden başlat ----------
+$("btnReboot").onclick = async () => {
+  if (!(await confirmBox("Modemi yeniden başlat", "İnternet ve Wi-Fi 1–2 dakika kesilecek. Bağlı tüm cihazların bağlantısı kopacak.", "Yeniden başlat", true))) return;
+  try { await api("/api/reboot", {}); } catch (e) { toast(e.message, true); return; }
+  stopPolling(); busy = true;
+  showBusy("Modem yeniden başlatılıyor…", "Bu 1–2 dakika sürebilir. Sayfayı kapatmayın.");
+  const start = Date.now(); let wentDown = false;
+  const tick = async () => {
+    const secs = Math.round((Date.now() - start) / 1000);
+    const info = await api("/api/public").then((r) => r.info).catch(() => null);
+    const up = info && info.reachable;
+    if (!up) wentDown = true;
+    $("busyText").textContent = `${secs} sn · ${up ? (wentDown ? "modem geri geldi, internet bekleniyor…" : "modem kapanıyor…") : "modem kapalı, açılıyor…"}`;
+    if ((wentDown && up && secs > 20) || secs > 240) {
+      hideBusy(); busy = false;
+      toast(secs > 240 && !wentDown ? "Modemin yeniden başladığı doğrulanamadı." : "Modem yeniden başladı.");
+      refreshAll(); loadSettings(); loadPresets(); loadHealth(); startPolling();
+      return;
+    }
+    setTimeout(tick, 3000);
+  };
+  setTimeout(tick, 3000);
+};
+
+// ---------- ayarlar ----------
+function sw(id, checked, disabled = false) { return `<label class="switch"><input type="checkbox" data-sw="${esc(id)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}><span></span></label>`; }
+function row(title, desc, control) { return `<li><div class="grow"><div class="title" style="white-space:normal">${title}</div>${desc ? `<div class="meta">${desc}</div>` : ""}</div>${control}</li>`; }
+function errLine(E, ...keys) { return keys.filter((k) => E[k]).map((k) => `<li class="empty errline">${esc(E[k])}</li>`).join(""); }
+const emptyRule = `<li class="empty">Tanımlı kural yok. Yeni kural modemin kendi arayüzünden eklenir.</li>`;
+let dnsProfiles = [], dnsCurrent = null;
+
+async function loadSettings() {
+  let s;
+  try { s = await api("/api/settings"); } catch (e) { if (e.status !== 401) $("settings").innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+  const E = s.errors || {}, w = s.wifi || {}, n = s.network || {}, cards = [];
+
+  // Wi-Fi
+  const wr = [];
+  if (w.band_24 != null) wr.push(row("2.4 GHz Wi-Fi", "Uzak odalar ve akıllı ev cihazları çoğunlukla bunu kullanır.", sw("band_24", w.band_24)));
+  if (w.band_5 != null) wr.push(row("5 GHz Wi-Fi", "Yakın mesafede hızlı bağlantı.", sw("band_5", w.band_5)));
+  if (w.power != null) wr.push(row("Sinyal gücü", "Düşük güç = daha az ısınma, daha dar kapsama.",
+    `<div class="seg">${[[0,"Düşük"],[1,"Orta"],[2,"Maks"]].map(([v,l]) => `<button data-power="${v}" class="${w.power === v ? "on" : ""}">${l}</button>`).join("")}</div>`));
+  if ("wifi_twt" in s.switches) wr.push(row("Wi-Fi 6 TWT", "Wi-Fi 6 cihazlarda pil tasarrufu.", sw("wifi_twt", s.switches.wifi_twt)));
+  if ("wifi_80211r" in s.switches) wr.push(row("802.11r hızlı dolaşım", "Mesh'te kopmadan geçiş.", sw("wifi_80211r", s.switches.wifi_80211r)));
+  if (s.guest) {
+    const g = s.guest;
+    wr.push(row("Misafir Wi-Fi", `${esc(g.ssid)} · ${g.secure ? "şifreli" : "şifresiz"} · ${esc(g.duration)}${g.can_toggle ? "" : "<br>Modem misafir şifresini göstermediği için buradan değiştirilemiyor."}`, sw("guest_network", g.enabled, !g.can_toggle)));
+  }
+  cards.push(`<div class="card"><h3>Wi-Fi</h3><ul class="list">${wr.join("")}${errLine(E, "wifi_radio", "wifi_twt", "guest")}</ul></div>`);
+
+  // Wi-Fi zamanlaması
+  const sch = w.schedules || [];
+  cards.push(`<div class="card"><h3>Wi-Fi kapanma saatleri</h3><ul class="list">
+    ${sch.length ? sch.map((x) => row(`${esc(x.start)} – ${esc(x.end)}`, esc(x.when), `<div class="acts">${sw("sch:" + x.id, x.enabled)}<button class="btn small danger" data-schdel="${esc(x.id)}">Sil</button></div>`)).join("") : `<li class="empty">Zamanlama yok. Wi-Fi hep açık.</li>`}
+    <li><button class="btn small" data-preset="gece_modu" data-name="Gece modu">+ Kapanma saati ekle</button></li>
+    ${errLine(E, "wifi_schedule")}</ul></div>`);
+
+  // Ağ ve güvenlik
+  const dns = n.dns;
+  const nr = [];
+  if (dns) {
+    const servers = (dns.manual ? dns.servers : dns.active_servers).join(", ") || "—";
+    nr.push(row("DNS", `${esc(dns.profile_name)} · ${esc(servers)}${dns.editable ? "" : "<br>Bu bağlantı türünde DNS panelden değiştirilmiyor."}`,
+      dns.editable ? `<div class="acts"><button class="btn small" data-dns="profile">Profil seç</button><button class="btn small" data-dns="edit">Elle gir</button>${dns.manual ? `<button class="btn small" data-dns="auto">Otomatik</button>` : ""}</div>` : ""));
+    dnsProfiles = dns.profiles || []; dnsCurrent = dns.profile;
+  }
+  if (n.upnp != null) nr.push(row("UPnP", "Oyun konsolları için 'Açık NAT'. Kapalıyken daha güvenli.", sw("upnp", n.upnp)));
+  if (n.firewall != null) nr.push(row("Güvenlik duvarı", "Saldırı ve tarama trafiğini süzer.", sw("firewall", n.firewall)));
+  if (n.dmz != null) nr.push(row("DMZ", n.dmz ? "Açık: bir cihaz internete tamamen açık! 'Güvenliği sıkılaştır' ile kapatın." : "Kapalı (önerilen).", n.dmz ? `<span class="badge bad">açık</span>` : `<span class="badge good">kapalı</span>`));
+  cards.push(`<div class="card"><h3>Ağ ve güvenlik</h3><ul class="list">${nr.join("")}${errLine(E, "dns", "upnp", "firewall", "dmz")}</ul></div>`);
+
+  // Erişim kontrolü
+  if (s.filter) {
+    const f = s.filter;
+    const seg = `<div class="seg"><button data-mode="blacklist" class="${f.mode === "blacklist" ? "on" : ""}">Kara liste</button><button data-mode="whitelist" class="${f.mode === "whitelist" ? "on" : ""}">Beyaz liste</button></div>`;
+    cards.push(`<div class="card"><h3>Wi-Fi erişim kontrolü</h3><ul class="list">
+      ${row("Erişim kontrolü", "Açıkken kara listedeki cihazlar Wi-Fi'a bağlanamaz.", sw("wlan_filter", f.enabled))}
+      ${row("Mod", f.mode === "whitelist" ? `Beyaz liste: sadece listedeki ${f.whitelist_count} cihaz bağlanabilir.` : `Kara liste: listedeki ${f.blacklist.length} cihaz engellenir.`, seg)}
+      ${errLine(E, "wlan_filter")}</ul></div>`);
+  }
+  if (s.port_mappings) cards.push(`<div class="card"><h3>Port yönlendirme</h3><ul class="list">${s.port_mappings.length ? s.port_mappings.map((p) => row(esc(p.name || "Kural"), esc(`${p.host || ""} ${p.ip ? "· " + p.ip : ""}`), sw("pm:" + p.id, p.enabled))).join("") : emptyRule}${errLine(E, "port_mapping")}</ul></div>`);
+  if (s.time_rules) cards.push(`<div class="card"><h3>İnternet zaman kontrolü</h3><ul class="list">${s.time_rules.length ? s.time_rules.map((t) => row(esc(t.devices.join(", ") || "Cihaz"), esc(t.when), sw("tc:" + t.id, t.enabled))).join("") : emptyRule}${errLine(E, "time_control")}</ul></div>`);
+  if (s.url_rules) cards.push(`<div class="card"><h3>Web sitesi filtresi</h3><ul class="list">${s.url_rules.length ? s.url_rules.map((u) => row(esc(u.url), esc(u.devices.length ? u.devices.join(", ") : "tüm cihazlar"), sw("uf:" + u.id, u.enabled))).join("") : emptyRule}${errLine(E, "url_filter")}</ul></div>`);
+  $("settings").innerHTML = cards.join("");
+}
+
+const SWITCH_TEXT = {
+  wifi_twt: ["Wi-Fi 6 TWT", "Wi-Fi kısa bir süre yeniden başlayabilir."],
+  wifi_80211r: ["802.11r hızlı dolaşım", "Wi-Fi kısa bir süre yeniden başlayabilir."],
+  guest_network: ["Misafir Wi-Fi", "Kapatırsanız misafir ağındaki cihazların bağlantısı kopar."],
+  wlan_filter: ["Wi-Fi erişim kontrolü", "Açarsanız kara listedeki cihazlar Wi-Fi'dan atılır."],
+  upnp: ["UPnP", "Oyun konsolları ve bazı uygulamalar port açabilir."],
+  firewall: ["Güvenlik duvarı", "Kapatmak önerilmez."],
+  band_24: ["2.4 GHz Wi-Fi", "Kapatırsanız bu banttaki cihazların (çoğu akıllı ev cihazı) bağlantısı kopar."],
+  band_5: ["5 GHz Wi-Fi", "Kapatırsanız bu banttaki cihazların bağlantısı kopar."],
+};
+document.addEventListener("change", async (e) => {
+  const el = e.target.closest("[data-sw]");
+  if (!el) return;
+  const key = el.dataset.sw, val = el.checked;
+  el.checked = !val;
+  let title, text, path, body;
+  if (key.startsWith("pm:")) { title = "Port yönlendirme"; text = ""; path = "/api/port-mapping"; body = { id: key.slice(3), enabled: val }; }
+  else if (key.startsWith("tc:")) { title = "İnternet zaman kontrolü"; text = ""; path = "/api/time-rule"; body = { id: key.slice(3), enabled: val }; }
+  else if (key.startsWith("uf:")) { title = "Web sitesi filtresi"; text = ""; path = "/api/url-rule"; body = { id: key.slice(3), enabled: val }; }
+  else if (key.startsWith("sch:")) { title = "Wi-Fi kapanma saati"; text = ""; path = "/api/wifi-schedule"; body = { action: "toggle", id: key.slice(4), enabled: val }; }
+  else { [title, text] = SWITCH_TEXT[key] || [key, ""]; path = "/api/switch"; body = { name: key, state: val }; }
+  if (!(await confirmBox(title, `${val ? "Açılacak" : "Kapatılacak"}.${text ? " " + text : ""}`, val ? "Aç" : "Kapat", !val))) return;
+  if (await action(() => api(path, body), `${title}: ${val ? "açıldı" : "kapatıldı"}.`)) { loadSettings(); loadPresets(); refreshDevices().catch(() => {}); }
+});
+
+document.addEventListener("click", async (e) => {
+  let el;
+  if ((el = e.target.closest("[data-mode]"))) {
+    if (el.classList.contains("on")) return;
+    const mode = el.dataset.mode;
+    const text = mode === "whitelist" ? "Beyaz liste modunda SADECE listedeki cihazlar Wi-Fi'a bağlanabilir. Güvenlik için bu geçiş yalnızca erişim kontrolü kapalıyken yapılır." : "Kara liste modunda listedeki cihazlar dışında herkes bağlanabilir.";
+    if (!(await confirmBox(mode === "whitelist" ? "Beyaz listeye geç" : "Kara listeye geç", text, "Değiştir"))) return;
+    if (await action(() => api("/api/filter-mode", { mode }), "Mod değiştirildi.")) loadSettings();
+  } else if ((el = e.target.closest("[data-power]"))) {
+    if (el.classList.contains("on")) return;
+    const mode = +el.dataset.power, names = ["Düşük", "Orta", "Maksimum"];
+    if (!(await confirmBox("Wi-Fi sinyal gücü", `Güç '${names[mode]}' yapılacak. Wi-Fi birkaç saniye kopabilir.`, "Değiştir"))) return;
+    if (await action(() => api("/api/wifi-power", { mode }), `Wi-Fi gücü: ${names[mode]}.`)) { loadSettings(); loadPresets(); }
+  } else if ((el = e.target.closest("[data-schdel]"))) {
+    if (!(await confirmBox("Zamanlamayı sil", "Bu Wi-Fi kapanma saati silinecek.", "Sil", true))) return;
+    if (await action(() => api("/api/wifi-schedule", { action: "delete", id: el.dataset.schdel }), "Silindi.")) { loadSettings(); loadPresets(); }
+  } else if ((el = e.target.closest("[data-dns]"))) {
+    if (el.dataset.dns === "auto") {
+      if (!(await confirmBox("Otomatik DNS", "İnternet sağlayıcısının DNS'ine dönülecek. İnternet ~15 sn kesilir.", "Uygula"))) return;
+      if (await action(() => api("/api/dns", { servers: null }), "DNS otomatik.", DNS_BUSY)) { loadSettings(); loadPresets(); }
+      return;
+    }
+    if (el.dataset.dns === "profile") {
+      if (!dnsProfiles.length) return;
+      const v = await dialog({
+        title: "DNS profili", okLabel: "Uygula",
+        text: "Seçtiğiniz sağlayıcının DNS'i bütün ağda kullanılır. İnternet ~15 sn kesilir; gelmezse eski ayar otomatik geri yüklenir. DNS ile YouTube/Instagram reklamları engellenemez.",
+        fields: [{ name: "profile", label: "Profil", type: "select", value: dnsCurrent || dnsProfiles[0].id,
+          options: dnsProfiles.map((p) => ({ value: p.id, label: `${p.filtre_ad} — ${p.ad} (${p.servers.join(", ")})` })) }],
+      });
+      if (!v) return;
+      const p = dnsProfiles.find((x) => x.id === v.profile);
+      if (!(await confirmBox(p.ad, `${p.aciklama}\n\nUygulansın mı?`, "Uygula"))) return;
+      if (await action(() => api("/api/dns", { profile: p.id }), `DNS: ${p.ad}.`, DNS_BUSY)) { loadSettings(); loadPresets(); loadHealth(); }
+      return;
+    }
+    const v = await dialog({
+      title: "DNS sunucuları", okLabel: "Uygula",
+      text: "Hazır seçenekler için 'Hazır ayarlar' bölümünü kullanabilirsiniz. İnternet ~15 sn kesilir; gelmezse eski ayar otomatik geri yüklenir.",
+      fields: [{ name: "d1", label: "Birincil DNS", placeholder: "ör. 94.140.14.14" }, { name: "d2", label: "İkincil DNS (isteğe bağlı)", placeholder: "ör. 94.140.15.15" }],
+      validate: (v) => { const re = /^(\d{1,3}\.){3}\d{1,3}$/; return !re.test(v.d1) ? "Birincil DNS geçerli bir IPv4 adresi olmalı." : v.d2 && !re.test(v.d2) ? "İkincil DNS geçersiz." : null; },
+    });
+    if (!v) return;
+    if (await action(() => api("/api/dns", { servers: [v.d1, v.d2].filter(Boolean) }), "DNS değiştirildi.", DNS_BUSY)) { loadSettings(); loadPresets(); }
+  }
+});
+
+// ---------- modem sağlığı ----------
+async function loadHealth() {
+  let h;
+  try { h = await api("/api/health"); } catch (e) { if (e.status !== 401) $("health").innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+  const bar = (p) => `<div class="bar"><i class="${pctClass(p)}" style="width:${Math.min(100, p || 0)}%"></i></div>`;
+  const cards = [];
+  cards.push(`<div class="card pad">
+    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+      <div><div class="muted" style="font-size:12.5px">İşlemci</div><div style="font-size:20px;font-weight:650">%${h.cpu ?? "—"}</div>${bar(h.cpu)}</div>
+      <div><div class="muted" style="font-size:12.5px">Bellek</div><div style="font-size:20px;font-weight:650">%${h.mem ?? "—"}</div>${bar(h.mem)}</div>
+    </div>
+    <div class="note">Açık kalma: <b>${fmtDur(h.uptime)}</b> · Yazılım ${esc(h.software)} · Otomatik güncelleme ${h.auto_update.enabled ? "açık (" + esc(h.auto_update.window) + ")" : "kapalı"}</div>
+    <div class="note">Portlar: ${h.ports.map((p) => `${esc(p.port)}: ${p.up ? `<b>${p.speed} Mbit/s</b>` : "boş"}`).join(" · ")}</div>
+    <div class="note">Süreçler: ${h.processes.filter((p) => p.cpu || p.mem > 2).map((p) => `${esc(p.name)} %${p.cpu} işlemci / %${p.mem} bellek`).join(" · ")}</div>
+  </div>`);
+  const rb = h.reboots || [], pc = h.pc_disconnects || [];
+  cards.push(`<div class="card"><h3>Çökme günlüğü</h3><ul class="list">
+    ${rb.length ? rb.slice(0, 12).map((r) => row(esc(r.zaman), `kendiliğinden yeniden başladı · öncesinde ${r.onceki_acik_kalma_dk} dk açıktı`, "")).join("") : `<li class="empty">Panel açıkken kaydedilmiş çökme yok. (Panel açık olduğu sürece modemin her yeniden başlaması buraya yazılır.)</li>`}
+    <li><div class="grow"><div class="title" style="white-space:normal">Bu bilgisayarın bağlantı kopmaları (son ${h.pc_disconnect_hours} saat): ${pc.length}</div>
+      <div class="meta">${pc.length ? pc.slice(0, 20).map((t) => esc(t.slice(11, 16))).join(" · ") : "yok"}${pc.length ? "<br>Not: Bilgisayar uyku moduna girdiğinde de kayıt düşer." : ""}</div></div></li>
+  </ul></div>`);
+  const ch = h.changes || [];
+  const chVals = (c) => Object.entries(c.degerler || {}).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ");
+  cards.push(`<div class="card"><h3>Değişiklik günlüğü</h3><ul class="list">
+    ${ch.length ? ch.slice(0, 15).map((c) => row(
+      `${esc(c.islem)}${c.sonuc === "hata" ? ` <span class="badge bad">hata</span>` : ""} <span class="badge">${esc(c.kaynak)}</span>`,
+      `${esc(c.zaman)}${chVals(c) ? " · " + esc(chVals(c)) : ""}${c.onceki_dns ? " · önceki DNS: " + esc(c.onceki_dns) : ""}${c.mesaj ? "<br>" + esc(c.mesaj) : ""}`, "")).join("")
+      : `<li class="empty">Henüz kayıt yok. Panelden, Claude'dan (MCP) ya da gece yeniden başlatma görevinden yapılan her değişiklik buraya yazılır.</li>`}
+  </ul></div>`);
+  $("health").innerHTML = cards.join("");
+}
+
+// ---------- başlangıç ----------
+(async function init() {
+  const info = await loadPublic();
+  const s = await api("/api/session").catch(() => null);
+  if (!s) return;
+  if (!s.keyring) $("rememberRow").classList.add("hidden");
+  if (s.logged_in) return showApp();
+  if (s.saved) {
+    $("loginHint").textContent = "Kayıtlı şifreyle bağlanılıyor…";
+    try { await api("/api/login", { use_saved: true }); return showApp(); }
+    catch (e) { $("loginHint").textContent = "Modemin yönetici şifresini girin."; showLogin(e.message); return; }
+  }
+  showLogin(info && !info.reachable ? "Modeme ulaşılamıyor. Ağ bağlantınızı kontrol edin." : "");
+})();
+</script>
+</body>
+</html>
