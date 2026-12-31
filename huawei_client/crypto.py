@@ -2,7 +2,7 @@ import base64
 import hashlib
 import hmac
 import math
-from secrets import token_bytes as randbytes  # ModemPanel: kriptografik olarak güvenli nonce
+from secrets import token_bytes as randbytes  # ModemPanel: cryptographically secure nonce
 
 from Crypto.Cipher import PKCS1_OAEP
 from Crypto.PublicKey import RSA
