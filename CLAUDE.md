@@ -3,6 +3,8 @@
 Local control panel (aiohttp + a single HTML page) and MCP server for home routers of several brands.
 Details are in README.md; how to add a brand is in docs/DRIVERS.md.
 
+Yayında: GitHub (public), <https://github.com/eedali/ModemPanel>
+
 ## Structure
 - `panel/service.py`: everything the panel (`server.py`) and the MCP server (`mcp_server.py`) do; input checks, change log.
 - `panel/drivers/`: one file per brand on top of `base.py`. `huawei.py` is the only one verified on a real device.
