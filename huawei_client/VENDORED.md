@@ -1,16 +1,17 @@
-# Kaynak
+# Source
 
-Bu klasördeki kod şu projeden kopyalandı:
+The code in this folder was copied from this project:
 
-- Proje: https://github.com/vmakeev/huawei_mesh_router
-- Sürüm: v0.9.3.2
+- Project: https://github.com/vmakeev/huawei_mesh_router
+- Version: v0.9.3.2
 - Commit: 440b6c776bbc8e4dbb8dc18d39f4111abe6a2b24
-- Klasör: `custom_components/huawei_mesh_router/client/`
-- Lisans: MIT (`LICENSE-huawei_mesh_router.md`)
+- Folder: `custom_components/huawei_mesh_router/client/`
+- License: MIT (`LICENSE-huawei_mesh_router.md`)
 
-## Yapılan değişiklikler
+## Changes
 
-1. `crypto.py`: Giriş nonce'u `random.randbytes` yerine `secrets.token_bytes` ile üretiliyor (kriptografik olarak güvenli rastgele sayı).
-2. `__init__.py` eklendi (klasörü paket yapmak için).
+1. `crypto.py`: the login nonce comes from `secrets.token_bytes` instead of `random.randbytes` (cryptographically secure).
+2. `__init__.py` was added to make the folder a package.
 
-Kodun geri kalanı orijinaliyle aynı. Güncellemek için aynı klasörü yeni sürümden kopyalayıp yukarıdaki değişiklikleri tekrar uygulamak yeterli.
+The rest of the code is identical to the original. To update, copy the same folder from a newer version and
+apply these changes again.
