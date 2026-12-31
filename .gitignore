@@ -1,5 +1,17 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
-kontrol_cikti*.txt
+
+# Local data: device names, MAC addresses, DNS backup, raw router answers
 veri/
+kontrol_cikti*.txt
+.env
+*.log
+
+# Personal / machine-specific files
+.claude/settings.local.json
+.claude/worktrees/
+*.lnk
+Thumbs.db
+desktop.ini

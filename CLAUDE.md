@@ -10,8 +10,13 @@ Ayrıntılar README.md'de.
 
 ## Çalıştırma
 - Başlatıcı: `Calistir.bat` (Gezgin'den çift tıkla; `baslat.bat`'ı çağırır, ilk açılışta paketleri kurar).
-- Terminalden: `powershell -NoProfile -Command "& 'D:\Work\Code\ModemPanel\Calistir.bat'"`
+- Terminalden (proje kökünde): `powershell -NoProfile -Command "& '.\Calistir.bat'"`
 - Adres: <http://127.0.0.1:8765/>. Python dosyası değişince paneli kapatıp yeniden aç.
+
+## GitHub
+- Depo: <https://github.com/eedali/ModemPanel>, ana branch `master`, lisans MIT. Şimdilik private, sonra public olacak.
+- Commit'lenen her şey herkese açık olacakmış gibi davran: kişisel yol (`D:\...`), gerçek cihaz adı, MAC adresi,
+  şifre ya da `veri/` içeriği ekleme. Dosyalarda göreli yol kullan.
 
 ## Bilinmesi gerekenler
 - Yazma işlemleri gerçek ev ağını değiştirir; testte sahte `_core_api` kullan, `CHANGE_LOG`'u geçici klasöre al.
