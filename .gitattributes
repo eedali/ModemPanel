@@ -1,0 +1,9 @@
+* text=auto
+
+# cmd.exe needs CRLF, also in the ZIP that GitHub generates
+*.bat text eol=crlf
+
+*.bin binary
+
+# Third-party code: keep it out of the language statistics
+huawei_client/** linguist-vendored

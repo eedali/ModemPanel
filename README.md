@@ -1,8 +1,16 @@
 # Modem Paneli
 
+> **In English:** A local control panel and MCP server for the HUAWEI WiFi AX2 (WS7001) and similar
+> HUAWEI home routers. It runs on your own Windows PC, talks to the router's built-in web API and
+> installs nothing on the router. The interface and the documentation are in Turkish.
+
 HUAWEI WiFi AX2 (WS7001) ve aynı ailedeki HUAWEI ev router'ları için yerel kontrol paneli
 ve MCP sunucusu. Modemin kendi resmi web API'sini kullanır; modeme hiçbir şey yüklemez,
 firmware'e dokunmaz.
+
+Bu bağımsız bir projedir; HUAWEI ile bir bağlantısı yoktur ve HUAWEI tarafından desteklenmez.
+Panel gerçek ağ ayarlarını değiştirir, kullanım sorumluluğu size aittir. WiFi AX2 (WS7001)
+için geliştirildi; başka bir modelde önce [uyumluluk testini](#uyumluluk-testi-sadece-okuma) çalıştırın.
 
 - Giriş ve temel API istemcisi: açık kaynak [vmakeev/huawei_mesh_router](https://github.com/vmakeev/huawei_mesh_router)
   (MIT, v0.9.3.2). Ayrıntılar `huawei_client/VENDORED.md` içinde.
@@ -11,10 +19,19 @@ firmware'e dokunmaz.
 - MAC üretici tablosu ve DNS sağlayıcı listesi: [paimonsoror/telltaledns](https://github.com/paimonsoror/telltaledns)
   (MIT / Apache-2.0). Üretici verisinin aslı IEEE'nin herkese açık kayıtları. Ayrıntılar `ureticiler/KAYNAK.md` içinde.
 
-## Başlatma
+## Kurulum ve başlatma
 
-`baslat.bat` dosyasına çift tıklayın. İlk açılışta gerekli paketleri kurar, sonra paneli
-<http://127.0.0.1:8765/> adresinde açar. Kapatmak için siyah pencerede `Ctrl+C`'ye basın.
+Gerekenler: Windows 10/11 ve [Python 3.12](https://www.python.org/downloads/).
+
+1. Projeyi indirin: **Code > Download ZIP** ile alıp bir klasöre çıkarın ya da klonlayın:
+
+   ```bat
+   git clone https://github.com/eedali/ModemPanel.git
+   ```
+
+2. `Calistir.bat` dosyasına çift tıklayın. İlk açılışta gerekli paketleri kurar, sonra paneli
+   <http://127.0.0.1:8765/> adresinde açar.
+3. Modemin yönetici şifresiyle giriş yapın. Kapatmak için siyah pencerede `Ctrl+C`'ye basın.
 
 Paketler ilk açılışta ve `requirements.txt` değiştiğinde otomatik (yeniden) kurulur.
 
@@ -58,7 +75,8 @@ YouTube/Instagram gibi içerikle aynı alan adından gelen reklamlar engelleneme
 - **Rahatlat:** yeniden başlatma, en çok trafik yapan cihazlar
 - **Cihazlar:** üretici (MAC adresinden) ve kaba tür tahmini (telefon, konsol, TV, akıllı ev…),
   gizli/rastgele MAC uyarısı, hız sınırı (Mbit/s), cihaza ad verme, Wi-Fi'dan atma/engelleme, engel kaldırma
-- **Ayarlar:** 2.4/5 GHz aç-kapa, sinyal gücü, Wi-Fi kapanma saatleri, TWT, misafir ağı, DNS,
+- **Ayarlar:** 2.4/5 GHz aç-kapa, sinyal gücü, Wi-Fi kapanma saatleri, TWT, misafir Wi-Fi
+  (açarken ad, şifre ve süre seçilir: 4 saat, 1 gün, süresiz), DNS,
   UPnP, güvenlik duvarı, DMZ durumu, erişim kontrolü, port yönlendirme, zaman ve site kuralları
 - **Modem sağlığı:** işlemci/bellek, süreçler, port hızları, yazılım sürümü, **çökme günlüğü**
   (panel açıkken modemin her kendiliğinden yeniden başlaması `veri/cokmeler.jsonl`'e yazılır)
@@ -83,10 +101,12 @@ araç çıktısında görünmez.
 
 Cihazlar isim, IP ya da MAC ile belirtilebilir (ör. "XBOX'ı 100 Mbit/s ile sınırla").
 
-Başka bir MCP istemcisine eklemek için:
+Sunucu, paketler kurulduktan sonra çalışır; önce `Calistir.bat`'ı bir kez açın.
+
+Başka bir MCP istemcisine eklemek için (`C:/ModemPanel` yerine kendi klasörünüzü yazın):
 
 ```json
-{ "command": "D:/Work/Code/ModemPanel/.venv/Scripts/python.exe", "args": ["D:/Work/Code/ModemPanel/mcp_server.py"] }
+{ "command": "C:/ModemPanel/.venv/Scripts/python.exe", "args": ["C:/ModemPanel/mcp_server.py"] }
 ```
 
 ## Uyumluluk testi (sadece okuma)
@@ -106,17 +126,17 @@ kontrol.bat --ham
   Yöneticisi'nde (`ModemPanel` adıyla) saklanır; çıkışta silinebilir.
 - Her yazma işlemi panelde onay ister. Tehlikeli kombinasyonlar reddedilir:
   - beyaz liste modunda erişim kontrolünü açmak,
-  - modem misafir şifresini gizli döndürdüğünde misafir ağını değiştirmek,
   - PPPoE/statik IP/MAC klonlama bağlantılarında DNS değiştirmek.
 - DNS değişikliği başarısız olursa otomatik geri alınır.
+- Misafir Wi-Fi şifresi değişiklik günlüğüne yazılmaz.
 
 ## Gece otomatik yeniden başlatma (isteğe bağlı)
 
 1. Panelde "Bu bilgisayarda hatırla" kutusunu işaretleyerek bir kez giriş yapın.
-2. Komut İstemi'nde (her gece 04:00, bilgisayar açıksa):
+2. Komut İstemi'ni (cmd) proje klasöründe açıp çalıştırın (her gece 04:00, bilgisayar açıksa):
 
 ```bat
-schtasks /Create /TN "ModemPanel Gece Yeniden Baslat" /SC DAILY /ST 04:00 /TR "\"D:\Work\Code\ModemPanel\.venv\Scripts\python.exe\" \"D:\Work\Code\ModemPanel\yeniden_baslat.py\""
+schtasks /Create /TN "ModemPanel Gece Yeniden Baslat" /SC DAILY /ST 04:00 /TR "\"%CD%\.venv\Scripts\python.exe\" \"%CD%\yeniden_baslat.py\""
 ```
 
 Kaldırmak için:
@@ -150,3 +170,12 @@ eklemek için modemin kendi arayüzü kullanılır; panel mevcut kuralları aç�
 - `huawei_client/`: modem API istemcisi (vmakeev/huawei_mesh_router, MIT)
 - `uretici.py`: MAC'ten üretici ve tür tahmini; `ureticiler/oui.bin`: IEEE üretici tablosu (TelltaleDNS, MIT)
 - `veri/`: çökme günlüğü, değişiklik günlüğü ve DNS yedeği (git'e eklenmez)
+
+## Lisans
+
+[MIT](LICENSE). Projeyle birlikte gelen üçüncü taraf parçalar kendi lisanslarını korur:
+
+- `huawei_client/`: vmakeev/huawei_mesh_router, [MIT](huawei_client/LICENSE-huawei_mesh_router.md)
+- `ureticiler/oui.bin`: TelltaleDNS, [MIT](ureticiler/LICENSE-telltaledns-MIT.txt)
+
+HUAWEI, sahibinin tescilli markasıdır; burada sadece uyumlu cihazı belirtmek için kullanılır.

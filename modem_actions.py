@@ -32,7 +32,7 @@ from huawei_client.classes import (
     HuaweiTimeControlItem,
     Switch,
 )
-from huawei_client.const import WIFI_SECURITY_OPEN
+from huawei_client.const import WIFI_SECURITY_ENCRYPTED, WIFI_SECURITY_OPEN
 from huawei_client.crypto import rsa_encode
 from huawei_client.huaweiapi import HuaweiApi
 
@@ -105,6 +105,10 @@ REPEAT_DAY_TR = {1: "Pzt", 2: "Sal", 3: "Çar", 4: "Per", 5: "Cum", 6: "Cmt", 7:
 REPEAT_ORDER = [7, 1, 2, 3, 4, 5, 6]  # modemin arayüzü bu sırayla yazıyor
 
 GUEST_DURATION_TR = {1: "4 saat", 2: "1 gün", 3: "Süresiz"}
+GUEST_UNLIMITED = 3
+GUEST_PATH = "ntwk/guest_network?type=notshowpassall"
+# Modem kayıtlı şifreyi hep bu şekilde gösterir; aynısı geri gönderilirse şifre değişmez.
+GUEST_KEEP_PASSWORD = "********"
 
 PRESETS: list[dict[str, Any]] = [
     {"id": "reklam_engelle", "ikon": "🛡", "ad": "Reklam engelle",
@@ -165,6 +169,38 @@ def _check_time(value: str) -> str:
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value or ""):
         raise ActionError("Saat SS:DD biçiminde olmalı (ör. 23:30).")
     return value
+
+
+def _check_guest_ssid(value: str) -> str:
+    value = (value or "").strip()
+    if not value:
+        raise ActionError("Misafir ağına bir ad verin.")
+    if len(value.encode("utf-8")) > 32:
+        raise ActionError("Ağ adı çok uzun (en fazla 32 karakter; Türkçe harfler 2 sayılır).")
+    if not value.isprintable():
+        raise ActionError("Ağ adında geçersiz karakter var.")
+    return value
+
+
+def _check_guest_password(value: str) -> str:
+    if not 8 <= len(value) <= 63:
+        raise ActionError("Misafir şifresi 8–63 karakter olmalı (Wi-Fi kuralı).")
+    if not re.fullmatch(r"[\x20-\x7e]+", value):
+        raise ActionError("Misafir şifresinde Türkçe harf ya da özel simge kullanılamaz.")
+    if set(value) == {"*"}:
+        raise ActionError("Şifre sadece yıldızdan oluşamaz.")
+    return value
+
+
+def _guest_error(res: dict[str, Any]) -> str:
+    """Modemin misafir ağı hata cevabını Türkçeye çevirir (alan adları modemin wlanguest.js'inden)."""
+    if "same_as" in str(res.get("WifiSsid", "")):
+        return "Misafir ağının adı ana Wi-Fi'ın adıyla aynı olamaz."
+    if "same_as" in str(res.get("WpaPreSharedKey", "")):
+        return "Misafir şifresi ana Wi-Fi'ın şifresiyle aynı olamaz."
+    if "ssid" in res:
+        return "Modem bu ağ adını kabul etmedi. Harf, rakam ve basit simgeler kullanın."
+    return f"Modem misafir ağı ayarını kabul etmedi (kod {res.get('errcode')})."
 
 
 def host_to_dict(h: dict[str, Any]) -> dict[str, Any]:
@@ -300,6 +336,10 @@ def audit_note(**kw: Any) -> None:
         cur.update({k: v for k, v in kw.items() if v is not None})
 
 
+# Değişiklik günlüğüne asla yazılmayacak parametreler
+AUDIT_SECRET_PARAMS = {"password"}
+
+
 def audited(action: str):
     """ModemService yazma metodlarını değişiklik günlüğüne kaydeder."""
 
@@ -316,7 +356,7 @@ def audited(action: str):
                 for k, v in bound.arguments.items():
                     if isinstance(v, dict):
                         v = {kk: vv for kk, vv in v.items() if vv not in (None, "", [])}
-                    if k != "self" and v not in (None, {}, []):
+                    if k != "self" and k not in AUDIT_SECRET_PARAMS and v not in (None, {}, []):
                         params[k] = v
             except TypeError:
                 params = {}
@@ -588,12 +628,14 @@ class ModemService:
             pair = await safe("guest", api.get_guest_network_info())
             items = [g for g in (pair or ()) if g is not None]
             if items:
-                g = items[0]
-                secure = g.sec_opt != WIFI_SECURITY_OPEN
+                g = next((i for i in items if i.enabled), items[0])
+                duration = int(g.valid_time)
                 guest = {
-                    "enabled": any(i.enabled for i in items), "ssid": g.ssid, "secure": secure,
-                    "duration": GUEST_DURATION_TR.get(int(g.valid_time), str(g.valid_time)),
-                    "can_toggle": any(i.can_enable for i in items) and (not secure or not modem.masked_key(g.key)),
+                    "enabled": g.enabled, "ssid": g.ssid, "secure": g.sec_opt != WIFI_SECURITY_OPEN,
+                    "duration": GUEST_DURATION_TR.get(duration, str(duration)), "duration_id": duration,
+                    # kapanmasına kalan süre (sn); kapalıyken ya da süresizken yok
+                    "remaining": int(g.rest_rime or 0) if g.enabled and duration != GUEST_UNLIMITED else None,
+                    "can_enable": any(i.can_enable for i in items),
                 }
 
         port_maps = None
@@ -953,21 +995,14 @@ class ModemService:
     # ---- yazma: mevcut anahtarlar ---------------------------------------------
     @audited("Ayar anahtarı")
     async def set_switch(self, name: str, value: bool) -> dict[str, Any]:
+        if name == "guest_network":
+            return await self.set_guest_network(value)
         api = self._api()
         async with self.write_lock:
             if name == "wifi_80211r":
                 await api.set_switch_state(Switch.WIFI_80211R, value)
             elif name == "wifi_twt":
                 await api.set_switch_state(Switch.WIFI_TWT, value)
-            elif name == "guest_network":
-                g2, g5 = await api.get_guest_network_info()
-                items = [g for g in (g2, g5) if g is not None]
-                if not items:
-                    raise ActionError("Misafir ağı bilgisi okunamadı.")
-                if items[0].sec_opt != WIFI_SECURITY_OPEN and modem.masked_key(items[0].key):
-                    raise ActionError("Modem misafir ağı şifresini göstermiyor. Şifresi bozulmasın diye bu ayarı "
-                                      "panelden değiştirmiyorum; modemin kendi arayüzünü kullanın.")
-                await api.set_switch_state(Switch.GUEST_NETWORK, value)
             elif name == "wlan_filter":
                 if value:
                     f2, f5 = await api.get_wlan_filter_info()
@@ -987,6 +1022,82 @@ class ModemService:
             else:
                 raise ActionError("Bilinmeyen ayar.")
         return {}
+
+    # ---- yazma: misafir ağı ----------------------------------------------------
+    @audited("Misafir Wi-Fi")
+    async def set_guest_network(self, on: bool, ssid: str | None = None, duration: int | None = None,
+                                secure: bool | None = None, password: str | None = None) -> dict[str, Any]:
+        """Misafir ağını açar, değiştirir ya da kapatır. Verilmeyen değerler modemdeki gibi kalır.
+
+        Şifre boşsa ve ağ zaten şifreliyse mevcut şifre korunur.
+        """
+        if on and ssid is not None:
+            ssid = _check_guest_ssid(ssid)
+        if on and duration is not None and duration not in GUEST_DURATION_TR:
+            raise ActionError("Geçersiz süre.")
+        if on and password:
+            _check_guest_password(password)
+
+        async with self.write_lock:
+            items = await self._get(GUEST_PATH) or []
+            bands = {i.get("FrequencyBand"): i for i in items}
+            if "2.4GHz" not in bands or "5GHz" not in bands:
+                raise ActionError("Misafir ağı bilgisi okunamadı.", 502)
+            cur = next((i for i in items if i.get("EnableFrequency")), bands["2.4GHz"])
+            was_secure = cur.get("SecOpt") != WIFI_SECURITY_OPEN
+            if on and not any(i.get("CanEnableFrequency") for i in items):
+                raise ActionError("Ana Wi-Fi kapalıyken misafir ağı açılamaz. Önce 2.4 ya da 5 GHz Wi-Fi'ı açın.")
+
+            if not on:  # kapatırken ad, süre ve şifre olduğu gibi kalır
+                ssid, duration, secure, password = None, None, None, None
+            ssid = cur.get("WifiSsid") if ssid is None else ssid
+            duration = cur.get("ValidTime") if duration is None else duration
+            secure = was_secure if secure is None else bool(secure)
+            if not secure:
+                password = ""
+            elif not password:
+                if not was_secure:
+                    raise ActionError("Misafir ağı için bir şifre girin (en az 8 karakter).")
+                password = GUEST_KEEP_PASSWORD
+
+            key = self._api()._core_api.rsa_key  # noqa: SLF001
+            if key is None:
+                raise ActionError("Şifreleme anahtarı alınamadı; tekrar giriş yapıp deneyin.", 502)
+
+            def config(item: dict[str, Any]) -> dict[str, Any]:
+                return {
+                    "ID": item["ID"], "Enable": bool(on and item.get("CanEnableFrequency")), "WifiSsid": ssid,
+                    "ValidTime": duration, "SecOpt": WIFI_SECURITY_ENCRYPTED if secure else WIFI_SECURITY_OPEN,
+                    "WpaPreSharedKey": rsa_encode(password, key),
+                }
+
+            res = await self._post(GUEST_PATH, {"config5g": config(bands["5GHz"]), "config2g": config(bands["2.4GHz"])},
+                                   headers={"Content-Type": "application/json;charset=UTF-8;enp"})
+            # Modem reddettiğinde de HTTP 200 döner; hata errcode alanındadır.
+            if isinstance(res, dict) and res.get("errcode"):
+                raise ActionError(_guest_error(res), 502)
+            await self._verify_guest(on, ssid, secure)
+
+        if not on:
+            return {"mesaj": "Misafir Wi-Fi kapatıldı."}
+        return {"mesaj": f"Misafir Wi-Fi açık: {ssid} · {'şifreli' if secure else 'şifresiz'} · "
+                         f"{GUEST_DURATION_TR.get(duration, duration)}."}
+
+    async def _verify_guest(self, on: bool, ssid: str, secure: bool, tries: int = 8, delay: float = 1.5) -> None:
+        """Ayarın gerçekten uygulandığını modemden geri okuyarak doğrular."""
+        items = None
+        for _ in range(tries):
+            await asyncio.sleep(delay)
+            items = await self._try_get(GUEST_PATH) or items
+            active = [i for i in items or [] if i.get("EnableFrequency")]
+            if items and not on and not active:
+                return
+            if on and active and all(i.get("WifiSsid") == ssid and (i.get("SecOpt") != WIFI_SECURITY_OPEN) == secure
+                                     for i in active):
+                return
+        if items is None:
+            raise ActionError("Modem isteği aldı ama yeni durum okunamadı. Birkaç saniye sonra 'Yenile'ye basın.", 502)
+        raise ActionError("Modem isteği aldı ama misafir ağı istenen duruma geçmedi. 'Yenile'ye basıp kontrol edin.", 502)
 
     @audited("Erişim kontrolü modu")
     async def set_filter_mode(self, mode: str) -> dict[str, Any]:

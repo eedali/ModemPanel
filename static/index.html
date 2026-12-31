@@ -583,7 +583,41 @@ function sw(id, checked, disabled = false) { return `<label class="switch"><inpu
 function row(title, desc, control) { return `<li><div class="grow"><div class="title" style="white-space:normal">${title}</div>${desc ? `<div class="meta">${desc}</div>` : ""}</div>${control}</li>`; }
 function errLine(E, ...keys) { return keys.filter((k) => E[k]).map((k) => `<li class="empty errline">${esc(E[k])}</li>`).join(""); }
 const emptyRule = `<li class="empty">Tanımlı kural yok. Yeni kural modemin kendi arayüzünden eklenir.</li>`;
-let dnsProfiles = [], dnsCurrent = null;
+let dnsProfiles = [], dnsCurrent = null, guestInfo = null;
+
+// ---------- misafir Wi-Fi ----------
+const GUEST_BUSY = ["Misafir Wi-Fi ayarlanıyor…", "Modem ayarı uyguluyor; birkaç saniye sürebilir."];
+function guestRow(g) {
+  const state = !g.can_enable && !g.enabled ? "Ana Wi-Fi kapalıyken açılamaz."
+    : !g.enabled ? "Kapalı. Açarken ad, şifre ve süre seçersiniz."
+    : `${esc(g.ssid)} · ${g.secure ? "şifreli" : "şifresiz"} · ${g.remaining == null ? "süresiz" : esc(fmtDur(g.remaining)) + " sonra kapanır"}`;
+  return row("Misafir Wi-Fi", state, `<div class="acts" style="align-items:center">${g.enabled ? `<button class="btn small" data-guest="edit">Değiştir</button>` : ""}${sw("guest_network", g.enabled, !g.enabled && !g.can_enable)}</div>`);
+}
+async function guestDialog() {
+  const g = guestInfo;
+  if (!g) return;
+  const v = await dialog({
+    title: g.enabled ? "Misafir Wi-Fi'ı değiştir" : "Misafir Wi-Fi aç", okLabel: g.enabled ? "Kaydet" : "Aç",
+    text: "Misafirler internete girer, evdeki cihazlarınıza erişemez. Süre dolunca ağ kendiliğinden kapanır." + (g.enabled ? "\nBağlı misafirlerin yeniden bağlanması gerekebilir." : ""),
+    fields: [
+      { name: "ssid", label: "Ağ adı", value: g.ssid },
+      { name: "duration", label: "Süre", type: "select", value: g.duration_id, options: [{ value: 1, label: "4 saat" }, { value: 2, label: "1 gün" }, { value: 3, label: "Süresiz" }] },
+      { name: "security", label: "Güvenlik", type: "select", value: "wpa", options: [{ value: "wpa", label: "Şifreli (önerilen)" }, { value: "open", label: "Şifresiz (herkes bağlanabilir)" }] },
+      { name: "password", label: "Şifre", placeholder: g.secure ? "Boş bırakırsanız eski şifre kalır" : "En az 8 karakter" },
+    ],
+    validate: (v) => {
+      if (!v.ssid) return "Ağ adını girin.";
+      if (new TextEncoder().encode(v.ssid).length > 32) return "Ağ adı çok uzun (en fazla 32 karakter; Türkçe harfler 2 sayılır).";
+      if (v.security === "open") return v.password ? "Şifresiz seçtiniz. Şifreyi silin ya da 'Şifreli'yi seçin." : null;
+      if (!v.password) return g.secure ? null : "Bir şifre girin (en az 8 karakter).";
+      if (v.password.length < 8 || v.password.length > 63) return "Şifre 8–63 karakter olmalı (Wi-Fi kuralı).";
+      return /^[\x20-\x7e]+$/.test(v.password) ? null : "Şifrede Türkçe harf ya da özel simge kullanılamaz.";
+    },
+  });
+  if (!v) return;
+  const body = { enabled: true, ssid: v.ssid, duration: +v.duration, secure: v.security === "wpa", password: v.password };
+  if (await action(() => api("/api/guest", body), "Misafir Wi-Fi açıldı.", GUEST_BUSY)) loadSettings();
+}
 
 async function loadSettings() {
   let s;
@@ -598,10 +632,8 @@ async function loadSettings() {
     `<div class="seg">${[[0,"Düşük"],[1,"Orta"],[2,"Maks"]].map(([v,l]) => `<button data-power="${v}" class="${w.power === v ? "on" : ""}">${l}</button>`).join("")}</div>`));
   if ("wifi_twt" in s.switches) wr.push(row("Wi-Fi 6 TWT", "Wi-Fi 6 cihazlarda pil tasarrufu.", sw("wifi_twt", s.switches.wifi_twt)));
   if ("wifi_80211r" in s.switches) wr.push(row("802.11r hızlı dolaşım", "Mesh'te kopmadan geçiş.", sw("wifi_80211r", s.switches.wifi_80211r)));
-  if (s.guest) {
-    const g = s.guest;
-    wr.push(row("Misafir Wi-Fi", `${esc(g.ssid)} · ${g.secure ? "şifreli" : "şifresiz"} · ${esc(g.duration)}${g.can_toggle ? "" : "<br>Modem misafir şifresini göstermediği için buradan değiştirilemiyor."}`, sw("guest_network", g.enabled, !g.can_toggle)));
-  }
+  guestInfo = s.guest || null;
+  if (guestInfo) wr.push(guestRow(guestInfo));
   cards.push(`<div class="card"><h3>Wi-Fi</h3><ul class="list">${wr.join("")}${errLine(E, "wifi_radio", "wifi_twt", "guest")}</ul></div>`);
 
   // Wi-Fi zamanlaması
@@ -643,7 +675,6 @@ async function loadSettings() {
 const SWITCH_TEXT = {
   wifi_twt: ["Wi-Fi 6 TWT", "Wi-Fi kısa bir süre yeniden başlayabilir."],
   wifi_80211r: ["802.11r hızlı dolaşım", "Wi-Fi kısa bir süre yeniden başlayabilir."],
-  guest_network: ["Misafir Wi-Fi", "Kapatırsanız misafir ağındaki cihazların bağlantısı kopar."],
   wlan_filter: ["Wi-Fi erişim kontrolü", "Açarsanız kara listedeki cihazlar Wi-Fi'dan atılır."],
   upnp: ["UPnP", "Oyun konsolları ve bazı uygulamalar port açabilir."],
   firewall: ["Güvenlik duvarı", "Kapatmak önerilmez."],
@@ -655,6 +686,12 @@ document.addEventListener("change", async (e) => {
   if (!el) return;
   const key = el.dataset.sw, val = el.checked;
   el.checked = !val;
+  if (key === "guest_network") {
+    if (val) return guestDialog();
+    if (!(await confirmBox("Misafir Wi-Fi", "Kapatılacak. Misafir ağındaki cihazların bağlantısı kopar.", "Kapat", true))) return;
+    if (await action(() => api("/api/guest", { enabled: false }), "Misafir Wi-Fi kapatıldı.", GUEST_BUSY)) { loadSettings(); refreshDevices().catch(() => {}); }
+    return;
+  }
   let title, text, path, body;
   if (key.startsWith("pm:")) { title = "Port yönlendirme"; text = ""; path = "/api/port-mapping"; body = { id: key.slice(3), enabled: val }; }
   else if (key.startsWith("tc:")) { title = "İnternet zaman kontrolü"; text = ""; path = "/api/time-rule"; body = { id: key.slice(3), enabled: val }; }
@@ -667,6 +704,7 @@ document.addEventListener("change", async (e) => {
 
 document.addEventListener("click", async (e) => {
   let el;
+  if (e.target.closest("[data-guest]")) return guestDialog();
   if ((el = e.target.closest("[data-mode]"))) {
     if (el.classList.contains("on")) return;
     const mode = el.dataset.mode;
