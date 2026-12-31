@@ -58,7 +58,8 @@ YouTube/Instagram gibi içerikle aynı alan adından gelen reklamlar engelleneme
 - **Rahatlat:** yeniden başlatma, en çok trafik yapan cihazlar
 - **Cihazlar:** üretici (MAC adresinden) ve kaba tür tahmini (telefon, konsol, TV, akıllı ev…),
   gizli/rastgele MAC uyarısı, hız sınırı (Mbit/s), cihaza ad verme, Wi-Fi'dan atma/engelleme, engel kaldırma
-- **Ayarlar:** 2.4/5 GHz aç-kapa, sinyal gücü, Wi-Fi kapanma saatleri, TWT, misafir ağı, DNS,
+- **Ayarlar:** 2.4/5 GHz aç-kapa, sinyal gücü, Wi-Fi kapanma saatleri, TWT, misafir Wi-Fi
+  (açarken ad, şifre ve süre seçilir: 4 saat, 1 gün, süresiz), DNS,
   UPnP, güvenlik duvarı, DMZ durumu, erişim kontrolü, port yönlendirme, zaman ve site kuralları
 - **Modem sağlığı:** işlemci/bellek, süreçler, port hızları, yazılım sürümü, **çökme günlüğü**
   (panel açıkken modemin her kendiliğinden yeniden başlaması `veri/cokmeler.jsonl`'e yazılır)
@@ -106,9 +107,9 @@ kontrol.bat --ham
   Yöneticisi'nde (`ModemPanel` adıyla) saklanır; çıkışta silinebilir.
 - Her yazma işlemi panelde onay ister. Tehlikeli kombinasyonlar reddedilir:
   - beyaz liste modunda erişim kontrolünü açmak,
-  - modem misafir şifresini gizli döndürdüğünde misafir ağını değiştirmek,
   - PPPoE/statik IP/MAC klonlama bağlantılarında DNS değiştirmek.
 - DNS değişikliği başarısız olursa otomatik geri alınır.
+- Misafir Wi-Fi şifresi değişiklik günlüğüne yazılmaz.
 
 ## Gece otomatik yeniden başlatma (isteğe bağlı)
 

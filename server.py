@@ -166,6 +166,21 @@ async def api_wifi_schedule(d: dict[str, Any]) -> dict[str, Any]:
     raise ActionError("Bilinmeyen işlem.")
 
 
+async def api_guest(d: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(d.get("enabled"), bool):
+        raise ActionError("Geçersiz istek gövdesi.")
+    if not d["enabled"]:
+        return await svc.set_guest_network(False)
+    if not isinstance(d.get("secure"), bool):  # belirsiz istek ağı şifresiz açmasın
+        raise ActionError("Geçersiz istek gövdesi.")
+    try:
+        duration = int(d.get("duration") or 0)
+    except (TypeError, ValueError):
+        raise ActionError("Geçersiz süre.")
+    return await svc.set_guest_network(True, ssid=str(d.get("ssid") or ""), duration=duration,
+                                       secure=d["secure"], password=str(d.get("password") or ""))
+
+
 ROUTES_POST: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any] | None]]] = {
     "/api/login": api_login,
     "/api/logout": api_logout,
@@ -174,6 +189,7 @@ ROUTES_POST: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any] | Non
     "/api/devices/speed-limit": lambda d: svc.set_speed_limit(str(d.get("mac")), float(d.get("down") or 0), float(d.get("up") or 0)),
     "/api/devices/rename": lambda d: svc.rename(str(d.get("mac")), str(d.get("name") or "")),
     "/api/switch": lambda d: svc.set_switch(str(d.get("name")), bool(d.get("state"))),
+    "/api/guest": api_guest,
     "/api/filter-mode": lambda d: svc.set_filter_mode(str(d.get("mode"))),
     "/api/port-mapping": lambda d: svc.set_port_mapping(str(d.get("id")), bool(d.get("enabled"))),
     "/api/time-rule": lambda d: svc.set_time_rule(str(d.get("id")), bool(d.get("enabled"))),
